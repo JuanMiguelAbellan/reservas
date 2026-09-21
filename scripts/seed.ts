@@ -28,22 +28,30 @@ const DEMOS = [
   },
 ]
 
+const NAMES = ['Lucía', 'Pablo', 'Carmen', 'Diego', 'Elena', 'Javier', 'Sofía', 'Andrés']
+const WANTED_UPCOMING = 4
+
 for (const d of DEMOS) {
-  if (await findBusiness(d.slug)) {
-    console.log(`skip ${d.slug} (exists)`)
+  let business = await findBusiness(d.slug)
+  if (!business) {
+    const { businessId } = await registerOwner({ email: d.email, password: 'demo-password', businessName: d.name, slug: d.slug, timezone: d.timezone })
+    await query("UPDATE resources SET name = $2 WHERE business_id = $1 AND name = 'Principal'", [businessId, d.firstResource])
+    for (const r of d.extraResources) await addResource(businessId, r)
+    for (const s of d.services) await addService(businessId, s)
+    await setOpeningHours(businessId, d.hours)
+    business = (await findBusiness(d.slug))!
+    console.log(`created ${d.slug}`)
+  }
+  // The demo runs for weeks: every start tops up upcoming bookings so the dashboard never looks abandoned.
+  const upcoming = (await query("SELECT count(*)::int AS n FROM bookings WHERE business_id = $1 AND status = 'confirmed' AND starts_at > now()", [business.id])).rows[0].n as number
+  if (upcoming >= WANTED_UPCOMING) {
+    console.log(`${d.slug}: ${upcoming} upcoming bookings, nothing to add`)
     continue
   }
-  const { businessId } = await registerOwner({ email: d.email, password: 'demo-password', businessName: d.name, slug: d.slug, timezone: d.timezone })
-  await query("UPDATE resources SET name = $2 WHERE business_id = $1 AND name = 'Principal'", [businessId, d.firstResource])
-  for (const r of d.extraResources) await addResource(businessId, r)
-  for (const s of d.services) await addService(businessId, s)
-  await setOpeningHours(businessId, d.hours)
-
-  const business = (await findBusiness(d.slug))!
   const services = await listServices(business.id)
-  const names = ['Lucía', 'Pablo', 'Carmen', 'Diego', 'Elena', 'Javier', 'Sofía', 'Andrés']
+  const names = NAMES
   let n = 0
-  for (let day = 1; day <= 6 && n < 8; day++) {
+  for (let day = 1; day <= 6 && n < WANTED_UPCOMING - upcoming; day++) {
     const date = new Date(Date.now() + day * 86_400_000).toISOString().slice(0, 10)
     const service = services[n % services.length]!
     const slots = await availableSlots(business, service, date)
@@ -52,6 +60,6 @@ for (const d of DEMOS) {
     await createBooking({ businessSlug: d.slug, serviceId: service.id, startsAt: pick.start, name: names[n]!, email: `${names[n]!.toLowerCase()}@example.com` })
     n++
   }
-  console.log(`created ${d.slug} with ${n} bookings`)
+  console.log(`${d.slug}: added ${n} bookings`)
 }
 await pool().end()
