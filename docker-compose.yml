@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: reservas
+      POSTGRES_PASSWORD: reservas
+      POSTGRES_DB: reservas
+    ports:
+      - "54329:5432"
+    tmpfs:
+      - /var/lib/postgresql/data   # throwaway dev/test database: nothing to clean up
