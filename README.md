@@ -7,6 +7,8 @@ from a dashboard.
 The interesting part is not the forms — it is making a booking system **correct**: no double bookings under concurrency,
 times that stay right across daylight-saving changes, and strict separation between businesses.
 
+**Live demo:** https://web-production-acd80.up.railway.app — book as a customer on any of the three demo businesses; to see the owner side log in with `demo-alba@demo.dev`, `demo-padel@demo.dev` or `demo-fisio@demo.dev` and password `demo-password`. (Hosted on Railway with its own PostgreSQL; it is a demo, so anyone can book — please cancel what you create.)
+
 | Booking page | Owner dashboard |
 | --- | --- |
 | ![Booking page](docs/booking.webp) | ![Dashboard](docs/dashboard.webp) |
@@ -78,7 +80,7 @@ npm run dev          # http://localhost:3000
 Demo owners log in with `<email> / demo-password`: `demo-alba@demo.dev` (hair salon, 2 stylists, split shifts),
 `demo-padel@demo.dev` (3 courts, 90-minute matches), `demo-fisio@demo.dev` (Canary Islands time zone).
 Emails are stored in the dashboard's *Emails* tab; set `BREVO_API_KEY` and `MAIL_FROM` to actually deliver them.
-Call `GET /api/cron/reminders` with `Authorization: Bearer $CRON_SECRET` from any scheduler (every 15 minutes is plenty).
+Call `GET /api/cron/reminders` with `Authorization: Bearer $CRON_SECRET` from any scheduler (every 15 minutes is plenty). In the deployed demo `.github/workflows/reminders.yml` does it, on GitHub's schedule.
 
 ## Tests
 
@@ -89,7 +91,7 @@ npm run test:e2e  # 13 browser tests (Playwright) on a fresh seeded database
 
 Integration tests create a throwaway database per run; end-to-end tests recreate `reservas_e2e` and seed it, so neither depends on
 what an earlier run left behind (an earlier version of the e2e suite shared the dev database and was intermittently red because of
-exactly that). `.github/workflows/ci.yml` runs typecheck, both suites and uploads Playwright traces on failure.
+exactly that). `.github/workflows/ci.yml` runs typecheck, both suites (against a Postgres service) and uploads Playwright traces on failure; it passes on GitHub.
 
 ## Limitations (honest list)
 
@@ -103,8 +105,8 @@ exactly that). `.github/workflows/ci.yml` runs typecheck, both suites and upload
   the UI (the schema allows more), fixed 15-minute slot granularity.
 - Only Spanish UI. Accessibility basics are in place (labels, keyboard, focus styles, live regions, no horizontal scroll at 390 px)
   but it has not been audited with a screen reader or automated tooling.
-- Reminders need an external scheduler to call the endpoint.
-- Not deployed yet; the CI workflow has not run on GitHub (no repository yet), only its steps locally.
+- Reminders need an external scheduler; the demo uses a GitHub Actions cron, which can run late and is paused by GitHub after 60 days without repository activity. The demo has no `BREVO_API_KEY`, so emails are stored (Emails tab), not delivered.
+- The demo's seed tops up upcoming bookings each time the container starts, not on a schedule, so a long-idle demo can look emptier.
 
 ## Layout
 
