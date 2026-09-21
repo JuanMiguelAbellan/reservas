@@ -148,3 +148,19 @@ describe('reminders', () => {
     expect((await query("SELECT count(*)::int AS n FROM emails WHERE business_id = $1 AND kind = 'reminder'", [biz.businessId])).rows[0].n).toBe(6)
   })
 })
+
+describe('login throttling', () => {
+  it('locks an account after 10 failures, even for the right password, and does not lock other accounts', async () => {
+    const id = uid()
+    const email = `lock-${id}@test.dev`
+    await registerOwner({ email, password: 'longenough1', businessName: 'Lock', slug: `lock-${id}`, timezone: 'Europe/Madrid' })
+    const { TooManyAttemptsError } = await import('../../src/lib/business')
+    for (let i = 0; i < 10; i++) expect(await authenticate(email, 'wrong-password')).toBeNull()
+    await expect(authenticate(email, 'longenough1')).rejects.toBeInstanceOf(TooManyAttemptsError)
+    const other = await makeBusiness()
+    const otherEmail = (await query('SELECT email FROM users WHERE id = $1', [other.userId])).rows[0].email
+    expect(await authenticate(otherEmail, 'correct horse battery')).toBe(other.userId)
+    await query("UPDATE login_attempts SET at = now() - interval '16 minutes' WHERE lower(email) = lower($1)", [email])
+    expect(await authenticate(email, 'longenough1')).toBeTruthy() // window passed
+  })
+})

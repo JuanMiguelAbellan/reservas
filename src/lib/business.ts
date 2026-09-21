@@ -36,12 +36,27 @@ export async function registerOwner(input: RegisterInput): Promise<{ userId: str
   }
 }
 
-/** Constant-work login: an unknown email costs the same as a wrong password, so timing does not reveal which accounts exist. */
+export class TooManyAttemptsError extends Error {
+  constructor() {
+    super('Demasiados intentos fallidos; espera unos minutos')
+  }
+}
+
+const MAX_FAILED_LOGINS = 10
+const LOGIN_WINDOW_MINUTES = 15
+
+/** Constant-work login: an unknown email costs the same as a wrong password, so timing does not reveal which accounts exist.
+ *  After 10 failures in 15 minutes for the same email, further attempts are refused — even with the right password —
+ *  until the window passes, which makes online guessing impractical. */
 export async function authenticate(email: string, password: string): Promise<string | null> {
+  const failed = await query("SELECT count(*)::int AS n FROM login_attempts WHERE lower(email) = lower($1) AND at > now() - make_interval(mins => $2)", [email, LOGIN_WINDOW_MINUTES])
+  if (failed.rows[0].n >= MAX_FAILED_LOGINS) throw new TooManyAttemptsError()
   const r = await query('SELECT id, password_hash FROM users WHERE lower(email) = lower($1)', [email])
   const user = r.rows[0]
   const ok = await verifyPassword(password, user?.password_hash ?? (await dummyPasswordHash()))
-  return user && ok ? user.id : null
+  if (user && ok) return user.id
+  await query('INSERT INTO login_attempts (email) VALUES ($1)', [email])
+  return null
 }
 
 export async function businessOfOwner(userId: string): Promise<(Business & { owner_id: string }) | null> {
