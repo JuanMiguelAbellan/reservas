@@ -7,7 +7,7 @@ from a dashboard.
 The interesting part is not the forms — it is making a booking system **correct**: no double bookings under concurrency,
 times that stay right across daylight-saving changes, and strict separation between businesses.
 
-**Live demo:** https://web-production-acd80.up.railway.app — book as a customer on any of the three demo businesses; to see the owner side log in with `demo-alba@demo.dev`, `demo-padel@demo.dev` or `demo-fisio@demo.dev` and password `demo-password`. (Hosted on Railway with its own PostgreSQL; it is a demo, so anyone can book — please cancel what you create.)
+**Live demo:** paused on Railway to control hosting cost. Run it locally instead (see below); the seeded demo accounts are `demo-alba@demo.dev`, `demo-padel@demo.dev` and `demo-fisio@demo.dev`, password `demo-password`.
 
 | Booking page | Owner dashboard |
 | --- | --- |
